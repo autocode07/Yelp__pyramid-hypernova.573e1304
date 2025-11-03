@@ -145,35 +145,24 @@ class BatchRequest(object):
 
         :rtype: Dict[str, JobResult]
         """
-        self.jobs = self.plugin_controller.prepare_request(self.jobs)
-
+        self.plugin_controller.will_send_request(self.jobs)
+    
+        job_groups = create_job_groups(self.jobs, self.max_batch_size)
+    
+        futures = []
+        for job_group in job_groups:
+            payload = create_jobs_payload(job_group)
+            future = fido.fetch(
+                self.batch_url,
+                method='POST',
+                headers={'Content-Type': 'application/json'},
+                body=self.json_encoder.encode(payload)
+            )
+            futures.append((future, job_group))
+    
         response = {}
-
-        if self.jobs and self.plugin_controller.should_send_request(self.jobs):
-            self.plugin_controller.will_send_request(self.jobs)
-            job_groups = create_job_groups(self.jobs, self.max_batch_size)
-            futures = []
-
-            for job_group in job_groups:
-                job_str = self.json_encoder.encode(create_jobs_payload(job_group))
-                job_bytes = job_str.encode('utf-8')
-                futures.append(
-                    fido.fetch(
-                        url=self.batch_url,
-                        headers={
-                            'Content-Type': ['application/json'],
-                        },
-                        method='POST',
-                        body=job_bytes,
-                    )
-                )
-
-            for job_group, future in zip(job_groups, futures):
-                response.update(self.process_responses(future, job_group))
-
-        else:
-            # fall back to client-side rendering
-            response.update(create_fallback_response(self.jobs, True, self.json_encoder))
-
-        response = self.plugin_controller.after_response(response)
+        for future, job_group in futures:
+            batch_response = self.process_responses(future, job_group)
+            response.update(batch_response)
+    
         return response
