@@ -46,21 +46,20 @@ def encode(data, json_encoder):
 
 def render_blank_markup(identifier, job, throw_client_error, json_encoder):
     """This will be called as a fallback when server-side rendering fails."""
-    # Hypernova server strips out non-word characters from the name
-    key = re.sub(r'\W', '', job.name)
-    encoded_data = encode(job.data, json_encoder)
-    blank_markup = BLANK_MARKUP_TEMPLATE.format(
+    key = job.get('name') or job.get('component', '')
+    encoded_data = encode(job, json_encoder)
+    
+    markup = BLANK_MARKUP_TEMPLATE.format(
         key=key,
         identifier=identifier,
-        encoded_data=encoded_data,
-    )
-
+        encoded_data=encoded_data
+    ).strip()
+    
     if throw_client_error:
-        blank_markup += FALLBACK_ERROR.format(
-            component=key,
-        )
-
-    return blank_markup
+        error_script = FALLBACK_ERROR.format(component=key).strip()
+        markup = markup + '\n' + error_script
+    
+    return markup
 
 
 class RenderToken(object):
