@@ -141,13 +141,6 @@ class BatchRequest(object):
         return response
 
     def submit(self):
-        """Submit the Hypernova jobs as batches with a max size of self.max_batch_size.
-
-        :rtype: Dict[str, JobResult]
-        """
-        self.jobs = self.plugin_controller.prepare_request(self.jobs)
-
-        response = {}
 
         if self.jobs and self.plugin_controller.should_send_request(self.jobs):
             self.plugin_controller.will_send_request(self.jobs)
@@ -174,6 +167,13 @@ class BatchRequest(object):
         else:
             # fall back to client-side rendering
             response.update(create_fallback_response(self.jobs, True, self.json_encoder))
+        """Submit the Hypernova jobs as batches with a max size of self.max_batch_size.
+
+        :rtype: Dict[str, JobResult]
+        """
+
+        response = {}
 
         response = self.plugin_controller.after_response(response)
         return response
+        self.jobs = self.plugin_controller.prepare_request(self.jobs)
