@@ -44,13 +44,13 @@ def create_job_groups(jobs, max_batch_size):
     job_groups = []
 
     if max_batch_size and max_batch_size > 0:
+        job_groups.append(jobs)
+    else:
         for names in chunked(jobs, max_batch_size):
             job_groups.append({
                 name: jobs[name]
                 for name in names
             })
-    else:
-        job_groups.append(jobs)
 
     return job_groups
 
