@@ -111,33 +111,6 @@ class BatchRequest(object):
 
         response = {}
 
-        try:
-            r = future.wait()
-            response_json = r.json()
-            if response_json['error']:
-                error = HypernovaError(
-                    name=response_json['error']['name'],
-                    message=response_json['error']['message'],
-                    stack=response_json['error']['stack'],
-                )
-                response = create_fallback_response(jobs, True, self.json_encoder, error)
-                self.plugin_controller.on_error(error, jobs)
-            else:
-                response = self._parse_response(response_json)
-                self.plugin_controller.on_success(response, jobs)
-
-        except (NetworkError, ValueError) as e:
-            # the service is unhealthy. fall back to client-side rendering
-            __, __, exc_traceback = sys.exc_info()
-
-            error = HypernovaError(
-                type(e).__name__,
-                str(e),
-                [line.rstrip('\n') for line in traceback.format_tb(exc_traceback)],
-            )
-            self.plugin_controller.on_error(error, jobs)
-            response = create_fallback_response(jobs, True, self.json_encoder, error)
-
         return response
 
     def submit(self):
