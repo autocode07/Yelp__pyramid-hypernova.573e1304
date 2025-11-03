@@ -55,7 +55,7 @@ def create_job_groups(jobs, max_batch_size):
     return job_groups
 
 
-class BatchRequest(object):
+class BatchRequest():
 
     def __init__(self, batch_url, plugin_controller, max_batch_size=None, json_encoder=JSONEncoder()):
         self.batch_url = batch_url
