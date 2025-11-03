@@ -34,8 +34,12 @@ def create_fallback_response(jobs, throw_client_error, json_encoder, error=None)
 
 
 def create_jobs_payload(jobs):
+    """TODO: Implement this function"""
     return {
-        identifier: {'name': job.name, 'data': job.data}
+        identifier: {
+            'name': job.name,
+            'data': job.data,
+        }
         for identifier, job in jobs.items()
     }
 
