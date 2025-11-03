@@ -64,15 +64,6 @@ class BatchRequest(object):
         self.max_batch_size = max_batch_size
         self.json_encoder = json_encoder
 
-    def render(self, name, data):
-        identifier = str(uuid.uuid4())
-
-        data = self.plugin_controller.get_view_data(name, data)
-        job = Job(name, data)
-        self.jobs[identifier] = job
-
-        return RenderToken(identifier)
-
     def _parse_response(self, response_json):
         """Parse a raw JSON response into a response dict.
 
