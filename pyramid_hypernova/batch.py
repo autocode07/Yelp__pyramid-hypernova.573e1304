@@ -79,23 +79,16 @@ class BatchRequest(object):
         :rtype: Dict[str, JobResult]
         """
         response = {}
-        for identifier, result in response_json['results'].items():
-            job = self.jobs[identifier]
-
-            error = None
-            if result['error']:
-                error = HypernovaError(
-                    name=result['error']['name'],
-                    message=result['error']['message'],
-                    stack=result['error']['stack'],
+        results = response_json.get('results', {})
+    
+        for identifier, result in results.items():
+            if identifier in self.jobs:
+                response[identifier] = JobResult(
+                    error=result.get('error'),
+                    html=result.get('html', ''),
+                    job=self.jobs[identifier],
                 )
-                self.plugin_controller.on_error(error, {identifier: job})
-
-            html = result['html']
-            if not html:
-                html = render_blank_markup(identifier, job, True, self.json_encoder)
-
-            response[identifier] = JobResult(error=error, html=html, job=job)
+    
         return response
 
     def process_responses(self, future, jobs):
