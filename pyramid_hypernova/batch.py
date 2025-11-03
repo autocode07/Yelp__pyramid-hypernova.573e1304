@@ -83,13 +83,6 @@ class BatchRequest(object):
             job = self.jobs[identifier]
 
             error = None
-            if result['error']:
-                error = HypernovaError(
-                    name=result['error']['name'],
-                    message=result['error']['message'],
-                    stack=result['error']['stack'],
-                )
-                self.plugin_controller.on_error(error, {identifier: job})
 
             html = result['html']
             if not html:
