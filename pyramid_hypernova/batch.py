@@ -57,21 +57,43 @@ def create_job_groups(jobs, max_batch_size):
 
 class BatchRequest(object):
 
-    def __init__(self, batch_url, plugin_controller, max_batch_size=None, json_encoder=JSONEncoder()):
-        self.batch_url = batch_url
-        self.jobs = {}
-        self.plugin_controller = plugin_controller
-        self.max_batch_size = max_batch_size
-        self.json_encoder = json_encoder
+    def submit(self):
+        """Submit the Hypernova jobs as batches with a max size of self.max_batch_size.
 
-    def render(self, name, data):
-        identifier = str(uuid.uuid4())
+        :rtype: Dict[str, JobResult]
+        """
+        self.jobs = self.plugin_controller.prepare_request(self.jobs)
 
-        data = self.plugin_controller.get_view_data(name, data)
-        job = Job(name, data)
-        self.jobs[identifier] = job
+        response = {}
 
-        return RenderToken(identifier)
+        if self.jobs and self.plugin_controller.should_send_request(self.jobs):
+            self.plugin_controller.will_send_request(self.jobs)
+            job_groups = create_job_groups(self.jobs, self.max_batch_size)
+            futures = []
+
+            for job_group in job_groups:
+                job_str = self.json_encoder.encode(create_jobs_payload(job_group))
+                job_bytes = job_str.encode('utf-8')
+                futures.append(
+                    fido.fetch(
+                        url=self.batch_url,
+                        headers={
+                            'Content-Type': ['application/json'],
+                        },
+                        method='POST',
+                        body=job_bytes,
+                    )
+                )
+
+            for job_group, future in zip(job_groups, futures):
+                response.update(self.process_responses(future, job_group))
+
+        else:
+            # fall back to client-side rendering
+            response.update(create_fallback_response(self.jobs, True, self.json_encoder))
+
+        response = self.plugin_controller.after_response(response)
+        return response
 
     def _parse_response(self, response_json):
         """Parse a raw JSON response into a response dict.
@@ -97,6 +119,22 @@ class BatchRequest(object):
 
             response[identifier] = JobResult(error=error, html=html, job=job)
         return response
+
+    def __init__(self, batch_url, plugin_controller, max_batch_size=None, json_encoder=JSONEncoder()):
+        self.batch_url = batch_url
+        self.jobs = {}
+        self.plugin_controller = plugin_controller
+        self.max_batch_size = max_batch_size
+        self.json_encoder = json_encoder
+
+    def render(self, name, data):
+        identifier = str(uuid.uuid4())
+
+        data = self.plugin_controller.get_view_data(name, data)
+        job = Job(name, data)
+        self.jobs[identifier] = job
+
+        return RenderToken(identifier)
 
     def process_responses(self, future, jobs):
         """Retrieve response from EventualResponse object and calls
@@ -138,42 +176,4 @@ class BatchRequest(object):
             self.plugin_controller.on_error(error, jobs)
             response = create_fallback_response(jobs, True, self.json_encoder, error)
 
-        return response
-
-    def submit(self):
-        """Submit the Hypernova jobs as batches with a max size of self.max_batch_size.
-
-        :rtype: Dict[str, JobResult]
-        """
-        self.jobs = self.plugin_controller.prepare_request(self.jobs)
-
-        response = {}
-
-        if self.jobs and self.plugin_controller.should_send_request(self.jobs):
-            self.plugin_controller.will_send_request(self.jobs)
-            job_groups = create_job_groups(self.jobs, self.max_batch_size)
-            futures = []
-
-            for job_group in job_groups:
-                job_str = self.json_encoder.encode(create_jobs_payload(job_group))
-                job_bytes = job_str.encode('utf-8')
-                futures.append(
-                    fido.fetch(
-                        url=self.batch_url,
-                        headers={
-                            'Content-Type': ['application/json'],
-                        },
-                        method='POST',
-                        body=job_bytes,
-                    )
-                )
-
-            for job_group, future in zip(job_groups, futures):
-                response.update(self.process_responses(future, job_group))
-
-        else:
-            # fall back to client-side rendering
-            response.update(create_fallback_response(self.jobs, True, self.json_encoder))
-
-        response = self.plugin_controller.after_response(response)
         return response
