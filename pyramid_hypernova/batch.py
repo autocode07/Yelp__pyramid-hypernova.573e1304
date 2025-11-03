@@ -168,9 +168,6 @@ class BatchRequest(object):
                     )
                 )
 
-            for job_group, future in zip(job_groups, futures):
-                response.update(self.process_responses(future, job_group))
-
         else:
             # fall back to client-side rendering
             response.update(create_fallback_response(self.jobs, True, self.json_encoder))
