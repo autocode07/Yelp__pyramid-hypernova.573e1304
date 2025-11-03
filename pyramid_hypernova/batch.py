@@ -41,7 +41,6 @@ def create_jobs_payload(jobs):
 
 
 def create_job_groups(jobs, max_batch_size):
-    job_groups = []
 
     if max_batch_size and max_batch_size > 0:
         for names in chunked(jobs, max_batch_size):
