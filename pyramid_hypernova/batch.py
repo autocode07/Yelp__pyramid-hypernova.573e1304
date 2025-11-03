@@ -150,6 +150,9 @@ class BatchRequest(object):
         response = {}
 
         if self.jobs and self.plugin_controller.should_send_request(self.jobs):
+            # fall back to client-side rendering
+            response.update(create_fallback_response(self.jobs, True, self.json_encoder))
+        else:
             self.plugin_controller.will_send_request(self.jobs)
             job_groups = create_job_groups(self.jobs, self.max_batch_size)
             futures = []
@@ -170,10 +173,6 @@ class BatchRequest(object):
 
             for job_group, future in zip(job_groups, futures):
                 response.update(self.process_responses(future, job_group))
-
-        else:
-            # fall back to client-side rendering
-            response.update(create_fallback_response(self.jobs, True, self.json_encoder))
 
         response = self.plugin_controller.after_response(response)
         return response
